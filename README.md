@@ -46,15 +46,25 @@ Bring your own context — even when it's underspecified. The scaffolding fills 
 - **A selection narrative** in the step summary — why this candidate, or why nothing this run
 
 
-## Model backends
+## Agent and model backends
+
+Two independent axes. `agent` picks the coding-agent CLI that does the work; `provider` picks the model behind it.
+
+| `agent` | CLI |
+|---|---|
+| `claude` *(default)* | Claude Code |
+| `codex` | OpenAI Codex |
+| `backboard` | Backboard R-CLI |
 
 | Backend | Cost / full run | Best for |
 |---|---|---|
 | Anthropic Opus | ~$2–3 | Finalize a draft PR |
-| z.ai GLM-5.2 | ~$0.05–0.10 | Draft PR |
+| z.ai GLM-5.3 | ~$0.05–0.10 | Draft PR |
 | Moonshot Kimi-K3 | ~$1 | Finalize a draft PR  |
 
-Route per-dispatch via a `provider` input — see [`docs/backends.md`](docs/backends.md) for the auth-header matrix and the switching workflow template. Rule of thumb: GLM for the exploration ladder, Opus for the candidate you commit to ship.
+Route per-dispatch via the `agent` and `provider` inputs — see [`docs/backends.md`](docs/backends.md) for the generated pair table, the auth-header matrix and the switching workflow template. Rule of thumb: GLM for the exploration ladder, Opus for the candidate you commit to ship.
+
+Leave `agent` unset and nothing changes: every existing workflow keeps the Claude Code path it has today. Not every agent/provider pair is valid — an agent speaks one API family and a provider serves one or more — so the action rejects an impossible pair before spending anything and names the agent that *does* serve your provider. `mode: smoke` verifies a new `agent`/`provider`/`model` combination against the vendor in seconds without cloning or opening anything.
 
 
 ## Quickstart
@@ -65,6 +75,8 @@ remyxai outrider init --repo owner/name --auto-interest
 ```
 
 Installs the action, writes the workflow, sets the secrets (`REMYX_API_KEY`, `ANTHROPIC_API_KEY`). Scheduled cron handles the weekly cadence from there.
+
+Add `--github-secrets-only` to keep your provider key in one place: it is encrypted on your machine, written to the repo's Actions secrets, and no copy is stored anywhere else.
 
 Trigger an ad-hoc run:
 
@@ -78,7 +90,7 @@ remyxai outrider trigger --repo owner/name --brief "add exponential backoff to t
 remyxai outrider trigger --repo owner/name --brief @design.md
 ```
 
-`--pin-arxiv` implements the exact paper; `--search-method` searches for the top hit; `--brief` runs the paper-less flow where the design brief you supply IS the spec. See [`remyxai-cli`](https://github.com/remyxai/remyxai-cli) for bulk-install and per-dispatch routing.
+`--pin-arxiv` implements the exact paper; `--search-method` searches for the top hit; `--brief` runs the paper-less flow where the design brief you supply IS the spec (it dispatches the action with `mode: brief` and the brief as `lead-content`; needs remyxai-cli 0.5.1+). See [`remyxai-cli`](https://github.com/remyxai/remyxai-cli) for bulk-install and per-dispatch routing.
 
 Setting up by hand instead of via the CLI? See [`docs/manual-install.md`](docs/manual-install.md).
 
@@ -112,6 +124,7 @@ Full case study — per-method detail, the placement question, validation figure
 
 Each PR below shows the **match** (paper → repo) and the **shape** (how the wiring landed):
 
+- **[huggingface/pytorch-image-models #2767](https://github.com/huggingface/pytorch-image-models/pull/2767)** — EfficientViM backbone family ([arXiv:2411.15241](https://arxiv.org/abs/2411.15241)), **merged**. *Match:* timm's sub-25M efficient-backbone lane. *Shape:* the HSM-SSD ("Mamba duality") core reduces to pure PyTorch (no `mamba_ssm` / custom CUDA); resolved the family's long-standing Google-Drive-only weights gap ([mlvlab/EfficientViM#1](https://github.com/mlvlab/EfficientViM/issues/1)) by converting the 12 checkpoints to safetensors on the HF Hub.
 - **[OLMo-core #13](https://github.com/smellslikeml/OLMo-core/pull/13)** — Preemptive training instability monitor ([arXiv:2606.28116](https://arxiv.org/abs/2606.28116)). *Match:* `train/callbacks/` has the reactive `StabilityMonitorCallback`; the preemptive variant registers alongside. *Shape:* `MechanismMonitorCallback` with QK spectral entropy + MoE routing entropy, gated by a parameter-free rolling one-sided z-score; 12 tests.
 - **[OpenRLHF #14](https://github.com/smellslikeml/OpenRLHF/pull/14)** — MRPO step-level reward penalty ([arXiv:2606.31825v1](https://arxiv.org/abs/2606.31825v1)). *Match:* PPO advantages already carry per-step weighting. *Shape:* MRPO's decay factor slots into `RemoteExperienceMaker.compute_advantages_and_returns` as a second multiplier, opt-in flag, default-off byte-identical.
 - **[ag2 #9](https://github.com/smellslikeml/ag2/pull/9)** — Adaptive Context Elasticizer ([arXiv:2606.31564v1](https://arxiv.org/abs/2606.31564v1)). *Match:* `MiddlewareFactory` already extends the LLM-call pipeline. *Shape:* new elastic middleware alongside `HistoryLimiter` / `TokenLimiter`, per-instance abstraction cache for reversibility.
@@ -126,7 +139,7 @@ Each PR below shows the **match** (paper → repo) and the **shape** (how the wi
 - **[Architecture](docs/architecture.md)** — selection taxonomy, pipeline, refinement chain
 - **[Guardrails](docs/guardrails.md)** — what the agent can and can't modify
 - **[Security](docs/security.md)** — the agent-harness defense-in-depth model (prompt-injection & credential-leak controls)
-- **[Model backends](docs/backends.md)** — full backend/auth matrix + per-dispatch switching template
+- **[Agent & model backends](docs/backends.md)** — which agent/provider pairs work, the auth matrix, per-dispatch switching template
 - **[Environments](docs/environments.md)** — describe workflow-attached tooling via `ENVIRONMENTS.md`
 - **[Weekly summary mode](docs/weekly-summary.md)** — opt-in rolling digest comments
 
