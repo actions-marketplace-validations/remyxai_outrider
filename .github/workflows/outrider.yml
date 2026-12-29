@@ -147,7 +147,7 @@ jobs:
         # Actions are available on this org repo; a fork without Actions
         # safely no-ops the upload but keeps stdout outputs.
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: outrider-execution-receipt
           path: ${{ runner.temp }}/outrider-receipt.json
